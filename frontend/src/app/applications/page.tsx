@@ -17,10 +17,11 @@ type Application = {
   notes: string
 }
 
-const statuses = ['APPLIED', 'INTERVIEW', 'REJECTED', 'OFFER']
+const statuses = ['APPLIED', 'ASSESSMENT', 'INTERVIEW', 'REJECTED', 'OFFER']
 
 const statusBadge: Record<string, string> = {
   APPLIED: 'badge-blue',
+  ASSESSMENT: 'badge-yellow',
   INTERVIEW: 'badge-yellow',
   REJECTED: 'badge-red',
   OFFER: 'badge-green',
