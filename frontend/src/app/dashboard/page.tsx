@@ -5,7 +5,8 @@ import Link from 'next/link'
 import { Download, Plus, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
 
 import { Sidebar } from '@/components/Sidebar'
-import { api, AnalysisResult } from '@/lib/api'
+import { MuseReport } from '@/components/MuseReport'
+import { api, AnalysisResult, ApplicationStats, getApplicationStats } from '@/lib/api'
 
 type Resume = { id: number; title: string; created_at: string }
 type Job = { id: number; company: string; role: string }
@@ -32,6 +33,10 @@ function formatWeekRange(weekStart: Date): string {
   return `${startMonth} ${weekStart.getDate()} – ${endMonth} ${end.getDate()}`
 }
 
+function toISODate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export default function DashboardPage() {
@@ -46,6 +51,7 @@ export default function DashboardPage() {
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<number | null>(null)
   const [viewingAnalysis, setViewingAnalysis] = useState<AnalysisResult | null>(null)
   const [weekOffset, setWeekOffset] = useState(0) // 0 = current week, -1 = last week, etc.
+  const [stats, setStats] = useState<ApplicationStats | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const loadData = async () => {
@@ -98,8 +104,11 @@ export default function DashboardPage() {
     catch (err) { console.error('Failed to delete analysis', err) }
   }
 
-  const interviews = apps.filter(a => a.status === 'interview').length
-  const offers = apps.filter(a => a.status === 'offer').length
+  // Counts come from the stats endpoint: /api/applications/ is paginated (20 per page),
+  // so counting `apps` would stop at 20.
+  const totalApplied = stats?.total ?? apps.length
+  const interviews = stats?.by_status?.INTERVIEW ?? 0
+  const offers = stats?.by_status?.OFFER ?? 0
 
   // Weekly chart based on real data
   const selectedWeekStart = useMemo(() => {
@@ -109,24 +118,25 @@ export default function DashboardPage() {
     return start
   }, [weekOffset])
 
-  const weeklyData = useMemo(() => {
-    const counts = [0, 0, 0, 0, 0, 0, 0] // Mon–Sun
-    apps.forEach(app => {
-      if (!app.applied_date) return
-      const appDate = new Date(app.applied_date + 'T00:00:00')
-      const daysDiff = Math.floor((appDate.getTime() - selectedWeekStart.getTime()) / (1000 * 60 * 60 * 24))
-      if (daysDiff >= 0 && daysDiff < 7) {
-        counts[daysDiff]++
-      }
-    })
-    return counts
-  }, [apps, selectedWeekStart])
+  const loadStats = async () => {
+    try {
+      const r = await getApplicationStats(toISODate(selectedWeekStart))
+      setStats(r.data)
+    } catch (err) {
+      console.error('Failed to load application stats', err)
+    }
+  }
+
+  useEffect(() => { loadStats() }, [selectedWeekStart]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const weeklyData = stats?.week_daily ?? [0, 0, 0, 0, 0, 0, 0] // Mon–Sun
 
   const maxBar = Math.max(...weeklyData, 1) // at least 1 to avoid division by zero
 
   const getStatusBadge = (status: string) => {
     switch (status?.toLowerCase()) {
       case 'interview': return <span className="status-badge filled">Interview</span>
+      case 'assessment': return <span className="status-badge outlined">Assessment</span>
       case 'offer': return <span className="status-badge filled">Offer</span>
       case 'rejected': return <span className="status-badge danger">Rejected</span>
       default: return <span className="status-badge outlined">Applied</span>
@@ -158,13 +168,16 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {/* Muse daily report */}
+        <MuseReport onChange={() => { loadData(); loadStats() }} />
+
         {/* Metric Cards */}
         <div className="metrics-row">
           <div className="metric-card hero">
             <div className="metric-footer">
               <span className="metric-label">Total Applied</span>
             </div>
-            <div className="metric-value">{apps.length}</div>
+            <div className="metric-value">{totalApplied}</div>
           </div>
           <div className="metric-card">
             <div className="metric-footer">

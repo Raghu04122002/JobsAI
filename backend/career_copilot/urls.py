@@ -28,6 +28,7 @@ urlpatterns = [
     path('api/token/', LoginTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('api/jobs/auto-import/', AutoImportJobsView.as_view(), name='auto-import-jobs'),
+    path('api/muse/', include('muse.urls')),
     path('api/', include(router.urls)),
 ]
 

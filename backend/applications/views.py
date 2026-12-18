@@ -1,3 +1,6 @@
+from datetime import date, timedelta
+
+from django.db.models import Count
 from rest_framework import permissions, viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -20,6 +23,36 @@ class ApplicationViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+    @action(detail=False, methods=['get'], url_path='stats')
+    def stats(self, request):
+        """Totals across all applications (the list endpoint is paginated, so the
+        dashboard can't count from page 1), plus per-day counts for one week."""
+        qs = self.get_queryset()
+        by_status = {s: 0 for s in Application.Status.values}
+        for row in qs.values('status').annotate(n=Count('id')):
+            by_status[row['status']] = row['n']
+
+        try:
+            week_start = date.fromisoformat(request.query_params.get('week_start', ''))
+        except ValueError:
+            today = timezone.localdate()
+            week_start = today - timedelta(days=today.weekday())
+        week_end = week_start + timedelta(days=6)
+        daily = [0] * 7
+        week_rows = (
+            qs.filter(applied_date__range=(week_start, week_end))
+            .values('applied_date').annotate(n=Count('id'))
+        )
+        for row in week_rows:
+            daily[(row['applied_date'] - week_start).days] = row['n']
+
+        return Response({
+            'total': qs.count(),
+            'by_status': by_status,
+            'week_start': week_start.isoformat(),
+            'week_daily': daily,
+        })
 
     @action(detail=False, methods=['post'], url_path='from-job')
     def from_job(self, request):

@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     'applications',
     'ai_engine',
     'chat',
+    'muse',
     'core',
 ]
 
@@ -168,6 +169,12 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 
+
+# Muse daily-report ingest (POST /api/muse/report/ with header X-Muse-Token)
+MUSE_INGEST_TOKEN = os.getenv('MUSE_INGEST_TOKEN', '')
+MUSE_USER_EMAIL = os.getenv('MUSE_USER_EMAIL', '')
+# Muse reports can carry 1-2 base64 resume PDFs, which is bigger than Django's 2.5 MB default.
+DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv('DATA_UPLOAD_MAX_MEMORY_SIZE', str(12 * 1024 * 1024)))
 
 OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '')
 OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4o-mini')

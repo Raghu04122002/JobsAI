@@ -85,5 +85,66 @@ export interface AnalysisResult {
 export const getAnalysisResults = () => api.get<{ results: AnalysisResult[] }>('/api/analysis-results/')
 export const deleteAnalysisResult = (id: number) => api.delete(`/api/analysis-results/${id}/`)
 
+// ---------- Application stats (counts across all pages) ----------
+
+export interface ApplicationStats {
+  total: number
+  by_status: Record<string, number>
+  week_start: string
+  week_daily: number[]
+}
+
+export const getApplicationStats = (weekStart: string) =>
+  api.get<ApplicationStats>('/api/applications/stats/', { params: { week_start: weekStart } })
+
+// ---------- Muse daily report ----------
+
+export interface MuseRunSummary {
+  run_date: string
+  applied_today: number
+  total_submitted: number
+  total_rejected: number
+  open_assessments: number
+  received_at: string
+}
+
+export interface MuseRunDetail {
+  run: MuseRunSummary | null
+  skipped: { reason: string; count: number; examples?: string[] }[]
+  applications: {
+    id: number; company: string; role: string; location: string; salary: string; role_type: string
+    job_link: string; confirmation: string; status: string; applied_date: string
+  }[]
+  email_updates: {
+    id: number; kind: string; company: string; role: string; subject: string; summary: string
+    deadline: string | null; received_at: string | null
+  }[]
+  blocked: {
+    id: number; company: string; role: string; job_link: string; reason: string; action_needed: string
+    status: string; attempts: number; first_seen: string; last_seen: string
+  }[]
+  skill_gaps: { skill: string; mentions: number; suggestion: string; last_seen: string }[]
+  resume_examples: { id: number; company: string; role: string; filename: string }[]
+}
+
+export const getMuseRuns = () => api.get<MuseRunSummary[]>('/api/muse/runs/')
+export const getMuseRun = (runDate: string) => api.get<MuseRunDetail>(`/api/muse/runs/${runDate}/`)
+export const setMuseBlockedStatus = (id: number, status: 'open' | 'resolved') =>
+  api.patch(`/api/muse/blocked/${id}/`, { status })
+
+// The PDF endpoint needs the JWT header, so fetch it as a blob and open that.
+export const openMuseResumePdf = async (id: number) => {
+  const win = window.open('', '_blank') // open now, before the await, so popup blockers allow it
+  try {
+    const res = await api.get(`/api/muse/resume-examples/${id}/pdf/`, { responseType: 'blob' })
+    const url = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }))
+    if (win) win.location.href = url
+    else window.location.href = url
+  } catch (err) {
+    win?.close()
+    console.error('Failed to open resume PDF', err)
+  }
+}
+
 // Update MatchResponse type if it exists, or just ensure the call site handles it
 // Ideally we should export the types from a shared file or here

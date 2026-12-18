@@ -409,6 +409,7 @@ body {
   gap: 12px;
   flex: 1;
   justify-content: flex-end;
+  align-self: stretch; /* gives the column a real height so bar-fill % heights work */
 }
 
 .chart-bar .bar-fill {
@@ -774,4 +775,75 @@ body {
   .metrics-row {
     grid-template-columns: 1fr;
   }
+}
+/* ── Muse Daily Report ── */
+.muse-section { margin-bottom: 48px; }
+.muse-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.muse-grid .panel { margin-bottom: 0; }
+.muse-section > .panel { margin-top: 24px; }
+.muse-panel h2 { font-size: 20px; }
+.muse-h3 {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 20px 0 8px;
+}
+.muse-muted { font-size: 14px; color: var(--gray-500); }
+.muse-nav {
+  width: 40px; height: 40px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--gray-border);
+  background: transparent; cursor: pointer; color: var(--black);
+}
+.muse-nav:disabled { opacity: 0.35; cursor: not-allowed; }
+.muse-cards { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; }
+.muse-app-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.muse-card {
+  border: 1px solid var(--gray-border);
+  border-left: 3px solid var(--gray-border);
+  padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 4px;
+  background: #FFFFFF;
+}
+.muse-card.kind-interview { border-left-color: var(--success); }
+.muse-card.kind-assessment { border-left-color: #F59E0B; }
+.muse-card.kind-recruiter_reply { border-left-color: var(--black); }
+.muse-card.kind-rejection { border-left-color: var(--red-primary); }
+.muse-card.kind-blocked { border-left-color: var(--red-primary); }
+.muse-card-title { font-family: var(--font-display); font-weight: 600; font-size: 14px; color: var(--black); }
+.muse-card-sub { font-size: 13px; color: var(--gray-700); }
+.muse-card-body { font-size: 13px; color: var(--gray-600); line-height: 1.45; }
+.muse-tag {
+  align-self: flex-start;
+  font-size: 11px; font-weight: 500;
+  padding: 2px 8px;
+  background: var(--bg-surface);
+  color: var(--gray-700);
+}
+.muse-tag.dark { background: var(--black); color: #FFFFFF; }
+.muse-deadline { font-size: 12px; font-weight: 600; color: #B45309; margin-top: 4px; }
+.muse-confirm { font-size: 12px; color: #16A34A; margin-top: 4px; }
+.muse-link { color: var(--gray-500); }
+.muse-link:hover { color: var(--black); }
+.muse-count { font-family: var(--font-display); font-weight: 600; font-size: 13px; color: var(--gray-700); white-space: nowrap; }
+.muse-skips, .muse-gaps { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.muse-skips li {
+  display: flex; justify-content: space-between; gap: 12px;
+  font-size: 13px; padding: 8px 12px; background: var(--bg-surface);
+}
+.muse-gaps li { padding: 10px 0; border-bottom: 1px solid var(--gray-border); }
+.muse-gaps li:last-child { border-bottom: none; }
+.muse-resume { flex-direction: row; align-items: center; gap: 12px; cursor: pointer; }
+.muse-resume:hover { background: var(--bg-surface); }
+
+@media (max-width: 900px) {
+  .muse-grid { grid-template-columns: 1fr; }
 }
