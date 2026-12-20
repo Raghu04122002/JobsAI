@@ -52,4 +52,9 @@ echo "Collecting static files..."
 python manage.py collectstatic --noinput
 
 echo "Starting Gunicorn on 0.0.0.0:${PORT}..."
-exec gunicorn career_copilot.wsgi:application --bind "0.0.0.0:${PORT}"
+# Default gunicorn is 1 sync worker: the dashboard's parallel API calls queue
+# behind each other. Threads let them run together without much extra memory.
+exec gunicorn career_copilot.wsgi:application --bind "0.0.0.0:${PORT}" \
+    --workers "${GUNICORN_WORKERS:-2}" \
+    --threads "${GUNICORN_THREADS:-4}" \
+    --timeout "${GUNICORN_TIMEOUT:-60}"

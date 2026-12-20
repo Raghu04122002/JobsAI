@@ -78,11 +78,21 @@ if os.getenv('DATABASE_URL'):
     DATABASES = {
         'default': dj_database_url.config(
             env='DATABASE_URL',
-            conn_max_age=600,
+            # Keep reused connections short-lived: the Supabase pooler drops idle
+            # connections, and a dead reused socket can hang a request for 20s+.
+            conn_max_age=int(os.getenv('DB_CONN_MAX_AGE', '60')),
             conn_health_checks=True,
             ssl_require=not DEBUG,
         )
     }
+    DATABASES['default'].setdefault('OPTIONS', {}).update({
+        'connect_timeout': 5,
+        # Detect dead connections in seconds instead of waiting on TCP retries.
+        'keepalives': 1,
+        'keepalives_idle': 30,
+        'keepalives_interval': 10,
+        'keepalives_count': 3,
+    })
 elif os.getenv('POSTGRES_HOST'):
     DATABASES = {
         'default': dj_database_url.parse(
