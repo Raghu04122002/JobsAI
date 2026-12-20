@@ -224,6 +224,7 @@ body {
 .main-content {
   margin-left: 260px;
   flex: 1;
+  min-width: 0; /* let wide boards scroll inside their box instead of widening the page */
   min-height: 100vh;
   padding: 40px 56px;
 }
