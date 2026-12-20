@@ -34,6 +34,8 @@ INSTALLED_APPS = [
     'ai_engine',
     'chat',
     'muse',
+    'companies',
+    'agents',
     'core',
 ]
 

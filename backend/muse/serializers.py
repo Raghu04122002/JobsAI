@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from agents.serializers import CompanyDetailsIn
 from applications.models import Application
 
 from .models import MuseBlockedItem, MuseEmailUpdate, MuseResumeExample, MuseRun, MuseSkillGap
@@ -24,6 +25,8 @@ class _AppIn(serializers.Serializer):
     confirmation = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
     match_score = serializers.IntegerField(min_value=0, max_value=100, required=False, default=0)
     applied_date = serializers.DateField(required=False, allow_null=True, default=None)
+    job_description = serializers.CharField(max_length=50000, required=False, allow_blank=True, default='')
+    company_details = CompanyDetailsIn(required=False, default=dict)
 
 
 class _EmailIn(serializers.Serializer):

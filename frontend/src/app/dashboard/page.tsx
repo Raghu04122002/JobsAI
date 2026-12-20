@@ -1,48 +1,18 @@
 'use client'
 
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Download, Plus, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Plus } from 'lucide-react'
 
 import { Sidebar } from '@/components/Sidebar'
 import { MuseReport } from '@/components/MuseReport'
-import { api, AnalysisResult, ApplicationStats, getApplicationStats } from '@/lib/api'
+import { DashboardOverview } from '@/components/DashboardOverview'
+import { api, AnalysisResult } from '@/lib/api'
 
 type Resume = { id: number; title: string; created_at: string }
-type Job = { id: number; company: string; role: string }
-type App = { id: number; company: string; role: string; status: string; match_score?: number; applied_date?: string }
-
-// Get Monday of the week containing `date`
-function getWeekStart(date: Date): Date {
-  const d = new Date(date)
-  const day = d.getDay()
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1) // Monday
-  d.setDate(diff)
-  d.setHours(0, 0, 0, 0)
-  return d
-}
-
-function formatWeekRange(weekStart: Date): string {
-  const end = new Date(weekStart)
-  end.setDate(end.getDate() + 6)
-  const startMonth = weekStart.toLocaleString('en-US', { month: 'short' })
-  const endMonth = end.toLocaleString('en-US', { month: 'short' })
-  if (startMonth === endMonth) {
-    return `${startMonth} ${weekStart.getDate()}–${end.getDate()}`
-  }
-  return `${startMonth} ${weekStart.getDate()} – ${endMonth} ${end.getDate()}`
-}
-
-function toISODate(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export default function DashboardPage() {
-  const [apps, setApps] = useState<App[]>([])
   const [resumes, setResumes] = useState<Resume[]>([])
-  const [jobs, setJobs] = useState<Job[]>([])
   const [analyses, setAnalyses] = useState<AnalysisResult[]>([])
   const [uploadTitle, setUploadTitle] = useState('')
   const [uploading, setUploading] = useState(false)
@@ -50,21 +20,16 @@ export default function DashboardPage() {
   const [editTitle, setEditTitle] = useState('')
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<number | null>(null)
   const [viewingAnalysis, setViewingAnalysis] = useState<AnalysisResult | null>(null)
-  const [weekOffset, setWeekOffset] = useState(0) // 0 = current week, -1 = last week, etc.
-  const [stats, setStats] = useState<ApplicationStats | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const loadData = async () => {
     try {
-      const [aRes, rRes, jRes, anRes] = await Promise.all([
-        api.get('/api/applications/'),
+      const [rRes, anRes] = await Promise.all([
         api.get('/api/resumes/'),
-        api.get('/api/jobs/'),
         api.get('/api/analysis-results/'),
       ])
-      setApps(aRes.data.results || [])
       setResumes(rRes.data.results || [])
-      setJobs(jRes.data.results || [])
       setAnalyses(anRes.data.results || [])
     } catch (err) {
       console.error('Failed to load dashboard data', err)
@@ -104,50 +69,7 @@ export default function DashboardPage() {
     catch (err) { console.error('Failed to delete analysis', err) }
   }
 
-  // Counts come from the stats endpoint: /api/applications/ is paginated (20 per page),
-  // so counting `apps` would stop at 20.
-  const totalApplied = stats?.total ?? apps.length
-  const interviews = stats?.by_status?.INTERVIEW ?? 0
-  const offers = stats?.by_status?.OFFER ?? 0
 
-  // Weekly chart based on real data
-  const selectedWeekStart = useMemo(() => {
-    const now = new Date()
-    const start = getWeekStart(now)
-    start.setDate(start.getDate() + weekOffset * 7)
-    return start
-  }, [weekOffset])
-
-  const loadStats = async () => {
-    try {
-      const r = await getApplicationStats(toISODate(selectedWeekStart))
-      setStats(r.data)
-    } catch (err) {
-      console.error('Failed to load application stats', err)
-    }
-  }
-
-  useEffect(() => { loadStats() }, [selectedWeekStart]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const weeklyData = stats?.week_daily ?? [0, 0, 0, 0, 0, 0, 0] // Mon–Sun
-
-  const maxBar = Math.max(...weeklyData, 1) // at least 1 to avoid division by zero
-
-  const getStatusBadge = (status: string) => {
-    switch (status?.toLowerCase()) {
-      case 'interview': return <span className="status-badge filled">Interview</span>
-      case 'assessment': return <span className="status-badge outlined">Assessment</span>
-      case 'offer': return <span className="status-badge filled">Offer</span>
-      case 'rejected': return <span className="status-badge danger">Rejected</span>
-      default: return <span className="status-badge outlined">Applied</span>
-    }
-  }
-
-  const getScoreClass = (score: number) => {
-    if (score >= 80) return 'score-high'
-    if (score >= 60) return 'score-mid'
-    return 'score-low'
-  }
 
   return (
     <div className="app-shell">
@@ -156,135 +78,17 @@ export default function DashboardPage() {
         {/* Page Header */}
         <div className="page-header">
           <h1 className="page-title">Dashboard</h1>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <button className="btn-export">
-              <Download size={14} />
-              <span>Export</span>
-            </button>
-            <Link href="/applications" className="btn-primary" style={{ textDecoration: 'none' }}>
-              <Plus size={14} />
-              <span>New Application</span>
-            </Link>
-          </div>
+          <Link href="/applications" className="btn-primary" style={{ textDecoration: 'none' }}>
+            <Plus size={14} />
+            <span>New Application</span>
+          </Link>
         </div>
+
+        {/* Search, day-by-day filter, numbers, pipeline, agents */}
+        <DashboardOverview refreshKey={refreshKey} />
 
         {/* Muse daily report */}
-        <MuseReport onChange={() => { loadData(); loadStats() }} />
-
-        {/* Metric Cards */}
-        <div className="metrics-row">
-          <div className="metric-card hero">
-            <div className="metric-footer">
-              <span className="metric-label">Total Applied</span>
-            </div>
-            <div className="metric-value">{totalApplied}</div>
-          </div>
-          <div className="metric-card">
-            <div className="metric-footer">
-              <span className="metric-label">Interviews</span>
-            </div>
-            <div className="metric-value">{interviews}</div>
-          </div>
-          <div className="metric-card">
-            <div className="metric-footer">
-              <span className="metric-label">Resumes</span>
-            </div>
-            <div className="metric-value">{resumes.length}</div>
-          </div>
-          <div className="metric-card">
-            <div className="metric-footer">
-              <span className="metric-label">Offers</span>
-            </div>
-            <div className="metric-value">{offers}</div>
-          </div>
-        </div>
-
-        {/* Bottom Row: Chart + Table */}
-        <div className="bottom-row">
-          {/* Weekly Applications Chart */}
-          <div className="chart-section">
-            <div className="chart-header">
-              <h2 className="chart-title">Weekly Applications</h2>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  onClick={() => setWeekOffset(prev => prev - 1)}
-                  style={{
-                    width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    border: '1px solid #E0E0E0', background: 'transparent', cursor: 'pointer'
-                  }}
-                >
-                  <ChevronLeft size={18} color="#999" />
-                </button>
-                <span className="chart-period">{formatWeekRange(selectedWeekStart)}</span>
-                <button
-                  onClick={() => setWeekOffset(prev => Math.min(prev + 1, 0))}
-                  disabled={weekOffset >= 0}
-                  style={{
-                    width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    background: weekOffset >= 0 ? '#F5F5F5' : '#0A0A0A', border: weekOffset >= 0 ? '1px solid #E0E0E0' : 'none',
-                    cursor: weekOffset >= 0 ? 'not-allowed' : 'pointer', opacity: weekOffset >= 0 ? 0.5 : 1
-                  }}
-                >
-                  <ChevronRight size={18} color={weekOffset >= 0 ? '#999' : '#FFF'} />
-                </button>
-              </div>
-            </div>
-            <div className="chart-area">
-              {DAY_LABELS.map((day, i) => (
-                <div key={day} className="chart-bar">
-                  <div
-                    className="bar-fill"
-                    style={{ height: weeklyData[i] > 0 ? `${(weeklyData[i] / maxBar) * 100}%` : '4px', opacity: weeklyData[i] > 0 ? 1 : 0.2 }}
-                  />
-                  <span className="bar-label">{day}</span>
-                </div>
-              ))}
-            </div>
-            <div style={{ textAlign: 'center', fontFamily: 'var(--font-body)', fontSize: '13px', color: '#999' }}>
-              {weeklyData.reduce((a, b) => a + b, 0)} applications this week
-            </div>
-          </div>
-
-          {/* Recent Applications Table */}
-          <div className="table-section">
-            <div className="table-section-header">
-              <h2 className="table-section-title">Recent Applications</h2>
-              <Link href="/applications" className="view-all-link">
-                View All <ArrowRight size={14} />
-              </Link>
-            </div>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Company</th>
-                  <th>Role</th>
-                  <th>Status</th>
-                  <th>Score</th>
-                </tr>
-              </thead>
-              <tbody>
-                {apps.length > 0 ? (
-                  apps.slice(0, 5).map((app) => (
-                    <tr key={app.id}>
-                      <td style={{ fontWeight: 500 }}>{app.company}</td>
-                      <td>{app.role}</td>
-                      <td>{getStatusBadge(app.status)}</td>
-                      <td className={getScoreClass(app.match_score || 0)}>
-                        {app.match_score || '—'}
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={4} style={{ textAlign: 'center', color: '#999', padding: '40px 24px' }}>
-                      No applications yet. Click &quot;New Application&quot; to get started.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <MuseReport onChange={() => { loadData(); setRefreshKey(k => k + 1) }} />
 
         {/* Upload Resume Section */}
         <div className="panel" style={{ marginTop: '40px' }}>

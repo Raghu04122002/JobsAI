@@ -12,6 +12,7 @@ class Application(models.Model):
     class Source(models.TextChoices):
         MANUAL = 'MANUAL', 'Manual'
         MUSE = 'MUSE', 'Muse'
+        AGENT = 'AGENT', 'AI agent'
 
     user = models.ForeignKey('accounts.User', on_delete=models.CASCADE, related_name='applications', db_index=True)
     company = models.CharField(max_length=255)
@@ -30,6 +31,13 @@ class Application(models.Model):
     salary = models.CharField(max_length=120, blank=True)
     role_type = models.CharField(max_length=80, blank=True)
     confirmation = models.CharField(max_length=500, blank=True)
+
+    # Company page + full posting (sent by AI agents, or added by the user)
+    company_ref = models.ForeignKey(
+        'companies.Company', on_delete=models.SET_NULL, null=True, blank=True, related_name='applications'
+    )
+    job_description = models.TextField(blank=True)
+    agent_name = models.CharField(max_length=120, blank=True, help_text='Which AI agent reported this application')
 
     class Meta:
         ordering = ['-applied_date', '-created_at']

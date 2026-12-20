@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from applications.models import Application
+from companies.services import get_or_create_company
 
 from .models import MuseBlockedItem, MuseEmailUpdate, MuseResumeExample, MuseRun, MuseSkillGap
 
@@ -81,15 +82,19 @@ def save_report(user, data) -> dict:
         fields = {
             'company': a['company'], 'role': a['role'], 'location': a['location'], 'salary': a['salary'],
             'role_type': a['role_type'], 'job_link': a['job_url'], 'confirmation': a['confirmation'],
-            'match_score': a['match_score'],
+            'match_score': a['match_score'], 'job_description': a['job_description'],
         }
+        company = get_or_create_company(user, a['company'], a['company_details'])
         app, was_created = Application.objects.get_or_create(
             user=user, external_key=key,
-            defaults={**fields, 'source': Application.Source.MUSE, 'applied_date': a['applied_date'] or run_date},
+            defaults={**fields, 'source': Application.Source.MUSE, 'company_ref': company,
+                      'applied_date': a['applied_date'] or run_date},
         )
         if was_created:
             created += 1
         else:
+            if company:
+                app.company_ref = company
             # Refresh details but keep status, which emails and the user control.
             for k, v in fields.items():
                 if v not in ('', 0):

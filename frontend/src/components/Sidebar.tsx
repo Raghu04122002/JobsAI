@@ -10,10 +10,12 @@ import { clearTokens } from '@/lib/auth'
 const navItems = [
     { href: '/dashboard', label: 'Dashboard' },
     { href: '/applications', label: 'Applications' },
+    { href: '/companies', label: 'Companies' },
     { href: '/optimizer', label: 'Analyzer' },
     { href: '/resume', label: 'Resumes' },
     { href: '/copilot', label: 'Tailor' },
     { href: '/jobs', label: 'Jobs' },
+    { href: '/agents', label: 'AI agents' },
 ]
 
 export function Sidebar() {
@@ -59,7 +61,7 @@ export function Sidebar() {
                     {/* Navigation */}
                     <nav className="sidebar-nav">
                         {navItems.map((item) => {
-                            const isActive = pathname === item.href
+                            const isActive = pathname === item.href || pathname.startsWith(item.href + '/')
                             return (
                                 <Link
                                     key={item.href}

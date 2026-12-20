@@ -148,3 +148,73 @@ export const openMuseResumePdf = async (id: number) => {
 
 // Update MatchResponse type if it exists, or just ensure the call site handles it
 // Ideally we should export the types from a shared file or here
+
+// ---------- Applications (dashboard) ----------
+
+export type AppStatus = 'APPLIED' | 'ASSESSMENT' | 'INTERVIEW' | 'OFFER' | 'REJECTED'
+
+export interface Application {
+  id: number
+  company: string
+  company_id: number | null
+  role: string
+  status: AppStatus
+  applied_date: string
+  match_score: number
+  job_link: string
+  location: string
+  salary: string
+  source: 'MANUAL' | 'MUSE' | 'AGENT'
+  agent_name: string
+  job_description: string
+}
+
+export const getApplications = (params: Record<string, string | number>) =>
+  api.get<{ count: number; results: Application[] }>('/api/applications/', { params: { page_size: 1000, ...params } })
+
+export const setApplicationStatus = (id: number, status: AppStatus) =>
+  api.patch<Application>(`/api/applications/${id}/`, { status })
+
+export interface DailyStats { days: { date: string; count: number }[]; total: number }
+
+export const getDailyStats = (dateFrom: string, dateTo: string) =>
+  api.get<DailyStats>('/api/applications/stats/', { params: { date_from: dateFrom, date_to: dateTo } })
+
+// ---------- Companies ----------
+
+export interface CompanySummary {
+  id: number; name: string; industry: string; headquarters: string; logo_url: string; website: string
+  application_count: number; last_applied: string | null
+}
+
+export interface CompanyDetail {
+  id: number; name: string
+  website: string; careers_url: string; linkedin_url: string; logo_url: string
+  industry: string; size: string; headquarters: string; founded: string; description: string
+  updated_at: string
+  applications: (Omit<Application, 'company' | 'company_id'> & { confirmation: string; notes: string; role_type: string })[]
+}
+
+export const searchCompanies = (search: string) =>
+  api.get<{ results: CompanySummary[] }>('/api/companies/', { params: { search } })
+export const getCompany = (id: string | number) => api.get<CompanyDetail>(`/api/companies/${id}/`)
+export const updateCompany = (id: number, data: Partial<CompanyDetail>) =>
+  api.patch<CompanyDetail>(`/api/companies/${id}/`, data)
+
+// ---------- AI agents ----------
+
+export interface AgentKeyInfo {
+  id: number; name: string; last_four: string; created_at: string; last_used_at: string | null
+  reports: number; last_report_at: string | null; applications_reported: number | null
+  key?: string // only in the create response
+}
+
+export interface AgentReportInfo {
+  id: number; agent_name: string; received_at: string
+  applications_created: number; applications_updated: number; companies_touched: number
+}
+
+export const getAgentKeys = () => api.get<AgentKeyInfo[]>('/api/agent-keys/')
+export const createAgentKey = (name: string) => api.post<AgentKeyInfo>('/api/agent-keys/', { name })
+export const revokeAgentKey = (id: number) => api.delete(`/api/agent-keys/${id}/`)
+export const getAgentReports = () => api.get<AgentReportInfo[]>('/api/agent-reports/')

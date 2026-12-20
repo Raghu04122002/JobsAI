@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 
-const protectedRoutes = ['/dashboard', '/resume', '/jobs', '/applications', '/copilot', '/optimizer']
+const protectedRoutes = ['/dashboard', '/resume', '/jobs', '/applications', '/copilot', '/optimizer', '/companies', '/agents']
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -17,5 +17,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/resume/:path*', '/jobs/:path*', '/applications/:path*', '/copilot/:path*', '/optimizer/:path*'],
+  matcher: ['/dashboard/:path*', '/resume/:path*', '/jobs/:path*', '/applications/:path*', '/copilot/:path*', '/optimizer/:path*', '/companies/:path*', '/agents/:path*'],
 }
