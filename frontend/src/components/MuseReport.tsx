@@ -36,6 +36,7 @@ export function MuseReport({ onChange }: { onChange?: () => void }) {
   const [detail, setDetail] = useState<MuseRunDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [tab, setTab] = useState<'needs' | 'gmail' | 'applied' | 'skills' | 'resumes'>('needs')
 
   useEffect(() => {
     getMuseRuns()
@@ -80,171 +81,116 @@ export function MuseReport({ onChange }: { onChange?: () => void }) {
   }
 
   const run = detail?.run
+  const firstRun = runs[runs.length - 1]?.run_date
+  const blockedOpen = (detail?.blocked || []).filter(b => b.status === 'open')
+  const tabs = [
+    { key: 'needs' as const, label: 'Needs you', n: blockedOpen.length },
+    { key: 'gmail' as const, label: 'Gmail', n: emails.length },
+    { key: 'applied' as const, label: 'Applied', n: detail?.applications.length ?? 0 },
+    { key: 'skills' as const, label: 'Skill gaps', n: detail?.skill_gaps.length ?? 0 },
+    { key: 'resumes' as const, label: 'Resumes', n: detail?.resume_examples.length ?? 0 },
+  ]
+
   return (
-    <section className="muse-section">
-      <div className="page-header" style={{ marginBottom: 24 }}>
-        <h2 className="chart-title">Muse Daily Report</h2>
+    <section className="ov-card muse-compact" aria-label="Muse daily report">
+      <div className="ov-detail-head">
+        <div>
+          <h2>Muse daily report</h2>
+          <p className="muse-muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
+            {run ? <>Applied <strong>{run.applied_today}</strong> this run. Muse&apos;s own lifetime count: {run.total_submitted} submitted, {run.total_rejected} rejected
+              {firstRun && <> (JobAI has tracked from {formatDate(firstRun)})</>}.</> : '…'}
+          </p>
+        </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button className="muse-nav" onClick={() => setIndex(i => Math.min(i + 1, runs.length - 1))}
-            disabled={index >= runs.length - 1} aria-label="Older report">
-            <ChevronLeft size={18} />
+          <button className="ov-icon-btn" onClick={() => setIndex(i => Math.min(i + 1, runs.length - 1))}
+            disabled={index >= runs.length - 1} aria-label="Older report"><ChevronLeft size={16} /></button>
+          <span style={{ fontSize: 13, fontWeight: 600, minWidth: 92, textAlign: 'center' }}>{runDate ? formatDate(runDate) : ''}</span>
+          <button className="ov-icon-btn" onClick={() => setIndex(i => Math.max(i - 1, 0))}
+            disabled={index === 0} aria-label="Newer report"><ChevronRight size={16} /></button>
+        </div>
+      </div>
+
+      <div className="muse-tabs" role="tablist" aria-label="Muse report sections">
+        {tabs.map(t => (
+          <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? 'on' : ''}
+            onClick={() => setTab(t.key)}>
+            {t.label}{t.n > 0 && <span className="muse-tab-n">{t.n}</span>}
           </button>
-          <span className="chart-period">{runDate ? formatDate(runDate) : ''}</span>
-          <button className="muse-nav" onClick={() => setIndex(i => Math.max(i - 1, 0))}
-            disabled={index === 0} aria-label="Newer report">
-            <ChevronRight size={18} />
-          </button>
-        </div>
+        ))}
       </div>
 
-      {/* Headline numbers */}
-      <div className="metrics-row">
-        <div className="metric-card hero">
-          <span className="metric-label">Applied today</span>
-          <div className="metric-value">{run?.applied_today ?? '—'}</div>
-        </div>
-        <div className="metric-card">
-          <span className="metric-label">Total submitted</span>
-          <div className="metric-value">{run?.total_submitted ?? '—'}</div>
-        </div>
-        <div className="metric-card">
-          <span className="metric-label">Total rejected</span>
-          <div className="metric-value">{run?.total_rejected ?? '—'}</div>
-        </div>
-        <div className="metric-card">
-          <span className="metric-label">Open assessments</span>
-          <div className="metric-value">{run?.open_assessments ?? '—'}</div>
-        </div>
-      </div>
-
-      <div className="muse-grid">
-        {/* Gmail updates */}
-        <div className="panel muse-panel">
-          <h2>Gmail Updates</h2>
-          {emails.length === 0 ? <p className="muse-muted">No new emails in this run.</p> : (
-            <div className="muse-cards">
-              {emails.map(e => (
-                <div key={e.id} className={`muse-card kind-${e.kind}`}>
-                  <span className="muse-tag">{EMAIL_LABEL[e.kind] || e.kind}</span>
-                  <p className="muse-card-title">{e.company}{e.role ? ` · ${e.role}` : ''}</p>
-                  {e.subject && <p className="muse-card-sub">{e.subject}</p>}
-                  {e.summary && <p className="muse-card-body">{e.summary}</p>}
-                  {e.deadline && <p className="muse-deadline">{deadlineText(e.deadline)}</p>}
+      <div role="tabpanel" className="muse-tabpanel">
+        {tab === 'needs' && (blockedOpen.length === 0 ? <p className="muse-muted">Nothing needs you right now.</p> : (
+          <ul className="muse-list">
+            {blockedOpen.map(b => (
+              <li key={b.id}>
+                <div style={{ minWidth: 0 }}>
+                  <strong>{b.company}</strong> · {b.role}
+                  {b.action_needed && <div className="muse-sub"><strong>Your step:</strong> {b.action_needed}</div>}
+                  <div className="muse-sub">{b.reason}{b.reason ? ' · ' : ''}tried {b.attempts}×</div>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Needs you */}
-        <div className="panel muse-panel">
-          <h2>Not Applied: Needs You</h2>
-          {(detail?.blocked.length ?? 0) === 0 ? <p className="muse-muted">Nothing blocked right now.</p> : (
-            <div className="muse-cards">
-              {detail!.blocked.map(b => (
-                <div key={b.id} className="muse-card kind-blocked">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <p className="muse-card-title">{b.company} · {b.role}</p>
-                    {b.job_link && (
-                      <a href={b.job_link} target="_blank" rel="noopener noreferrer" className="muse-link" aria-label="Open job">
-                        <ExternalLink size={14} />
-                      </a>
-                    )}
-                  </div>
-                  {b.reason && <p className="muse-card-sub">{b.reason}</p>}
-                  {b.action_needed && <p className="muse-card-body"><strong>Your step:</strong> {b.action_needed}</p>}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
-                    <span className="muse-muted" style={{ fontSize: 12 }}>
-                      Tried {b.attempts}× · since {formatDate(b.first_seen)}
-                    </span>
-                    <button className="btn-secondary" style={{ fontSize: 12, padding: '6px 12px', gap: 6 }}
-                      onClick={() => resolveBlocked(b.id)}>
-                      <Check size={12} /> Done
-                    </button>
-                  </div>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  {b.job_link && <a href={b.job_link} target="_blank" rel="noopener noreferrer" className="ov-icon-btn" aria-label={`Open ${b.company} job`}><ExternalLink size={14} /></a>}
+                  <button className="ov-pill" onClick={() => resolveBlocked(b.id)}><Check size={12} /> Done</button>
                 </div>
-              ))}
-            </div>
-          )}
-          {(detail?.skipped.length ?? 0) > 0 && (
-            <>
-              <h3 className="muse-h3">Other skips</h3>
-              <ul className="muse-skips">
-                {detail!.skipped.map(s => (
-                  <li key={s.reason} title={s.examples?.join('\n')}>
-                    <span>{s.reason}</span><span className="muse-count">{s.count}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-
-        {/* Skill gaps */}
-        <div className="panel muse-panel">
-          <h2>Skill Gaps</h2>
-          {(detail?.skill_gaps.length ?? 0) === 0 ? <p className="muse-muted">No skill gaps reported.</p> : (
-            <ul className="muse-gaps">
-              {detail!.skill_gaps.map(g => (
-                <li key={g.skill}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span className="muse-card-title">{g.skill}</span>
-                    <span className="muse-count">{g.mentions} jobs</span>
-                  </div>
-                  {g.suggestion && <p className="muse-card-body">{g.suggestion}</p>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {/* Resume examples */}
-        <div className="panel muse-panel">
-          <h2>Resume Examples</h2>
-          {(detail?.resume_examples.length ?? 0) === 0 ? <p className="muse-muted">No resumes attached to this run.</p> : (
-            <div className="muse-cards">
-              {detail!.resume_examples.map(r => (
-                <button key={r.id} className="muse-card muse-resume" onClick={() => openMuseResumePdf(r.id)}>
-                  <FileText size={18} />
-                  <div style={{ textAlign: 'left' }}>
-                    <p className="muse-card-title">{r.company || r.filename}</p>
-                    <p className="muse-card-sub">{r.role || r.filename}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Applications that day */}
-      <div className="panel">
-        <h2>Applied This Run ({detail?.applications.length ?? 0})</h2>
-        {(detail?.applications.length ?? 0) === 0 ? <p className="muse-muted">No applications in this run.</p> : (
-          <div className="muse-app-grid">
-            {detail!.applications.map(a => (
-              <div key={a.id} className="muse-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                  <p className="muse-card-title">{a.company}</p>
-                  {a.job_link && (
-                    <a href={a.job_link} target="_blank" rel="noopener noreferrer" className="muse-link" aria-label="Open job">
-                      <ExternalLink size={14} />
-                    </a>
-                  )}
-                </div>
-                <p className="muse-card-sub">{a.role}</p>
-                <p className="muse-card-body">
-                  {[a.location, a.salary].filter(Boolean).join(' · ') || '—'}
-                </p>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
-                  {a.role_type && <span className="muse-tag">{a.role_type}</span>}
-                  {a.status !== 'APPLIED' && <span className="muse-tag dark">{a.status.toLowerCase()}</span>}
-                </div>
-                {a.confirmation && <p className="muse-confirm">✓ {a.confirmation}</p>}
-              </div>
+              </li>
             ))}
-          </div>
-        )}
+          </ul>
+        ))}
+
+        {tab === 'gmail' && (emails.length === 0 ? <p className="muse-muted">No new emails in this run.</p> : (
+          <ul className="muse-list">
+            {emails.map(e => (
+              <li key={e.id}>
+                <div style={{ minWidth: 0 }}>
+                  <strong>{e.company}</strong>{e.role ? ` · ${e.role}` : ''}
+                  {e.subject && <div className="muse-sub">{e.subject}</div>}
+                  {e.deadline && <div className="muse-sub" style={{ color: '#B42318' }}>{deadlineText(e.deadline)}</div>}
+                </div>
+                <span className={`ov-status kind-${e.kind}`}>{EMAIL_LABEL[e.kind] || e.kind}</span>
+              </li>
+            ))}
+          </ul>
+        ))}
+
+        {tab === 'applied' && ((detail?.applications.length ?? 0) === 0 ? <p className="muse-muted">No applications in this run.</p> : (
+          <ul className="muse-list">
+            {detail!.applications.map(a => (
+              <li key={a.id}>
+                <div style={{ minWidth: 0 }}>
+                  <strong>{a.company}</strong> · {a.role}
+                  <div className="muse-sub">{[a.location, a.salary].filter(Boolean).join(' · ') || '—'}</div>
+                </div>
+                {a.job_link && <a href={a.job_link} target="_blank" rel="noopener noreferrer" className="ov-icon-btn" aria-label={`Open ${a.company} job`}><ExternalLink size={14} /></a>}
+              </li>
+            ))}
+          </ul>
+        ))}
+
+        {tab === 'skills' && ((detail?.skill_gaps.length ?? 0) === 0 ? <p className="muse-muted">No skill gaps reported.</p> : (
+          <ul className="muse-list">
+            {detail!.skill_gaps.map(g => (
+              <li key={g.skill}>
+                <div style={{ minWidth: 0 }}>
+                  <strong>{g.skill}</strong>
+                  {g.suggestion && <div className="muse-sub">{g.suggestion}</div>}
+                </div>
+                <span className="muse-count">{g.mentions} jobs</span>
+              </li>
+            ))}
+          </ul>
+        ))}
+
+        {tab === 'resumes' && ((detail?.resume_examples.length ?? 0) === 0 ? <p className="muse-muted">No resumes attached to this run.</p> : (
+          <ul className="muse-list">
+            {detail!.resume_examples.map(r => (
+              <li key={r.id}>
+                <div style={{ minWidth: 0 }}><strong>{r.company || r.filename}</strong>{r.role ? ` · ${r.role}` : ''}</div>
+                <button className="ov-pill" onClick={() => openMuseResumePdf(r.id)}><FileText size={12} /> Open PDF</button>
+              </li>
+            ))}
+          </ul>
+        ))}
       </div>
     </section>
   )

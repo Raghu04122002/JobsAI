@@ -37,7 +37,7 @@ class ApplicationViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         """Filters: ?date=YYYY-MM-DD (one day), ?date_from= & ?date_to=, ?search= (company or role),
         ?source=MANUAL|MUSE|AGENT, ?status=APPLIED|…"""
-        qs = Application.objects.filter(user=self.request.user)
+        qs = Application.objects.filter(user=self.request.user).prefetch_related('muse_email_updates')
         if self.action != 'list':
             return qs
         p = self.request.query_params

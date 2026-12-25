@@ -2,14 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react'
 
 import {
-  AgentKeyInfo, Application, AppStatus, CompanySummary, DailyStats,
-  getAgentKeys, getApplications, getDailyStats, searchCompanies, setApplicationStatus,
+  Application, AppStatus, CompanySummary, DailyStats,
+  getApplications, getDailyStats, searchCompanies, setApplicationStatus,
 } from '@/lib/api'
 
 type Preset = 'today' | '7' | '30' | 'all' | 'day'
+type CardKey = 'all' | 'heard' | 'interview' | 'rejected'
 
 const STAGES: { status: AppStatus; label: string }[] = [
   { status: 'APPLIED', label: 'Applied' },
@@ -25,6 +26,10 @@ const SOURCES = [
   { key: 'MANUAL', label: 'Manual' },
 ]
 const CARDS_PER_COLUMN = 8
+const STATUS_LABEL: Record<AppStatus, string> = {
+  APPLIED: 'Applied', ASSESSMENT: 'Assessment', INTERVIEW: 'Interview', OFFER: 'Offer', REJECTED: 'Rejected',
+}
+const DETAIL_LIMIT = 12
 
 function iso(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -56,8 +61,8 @@ export function DashboardOverview({ refreshKey = 0 }: { refreshKey?: number }) {
   const [stats, setStats] = useState<DailyStats | null>(null)
   const [companies, setCompanies] = useState<CompanySummary[]>([])
   const [showResults, setShowResults] = useState(false)
-  const [agents, setAgents] = useState<AgentKeyInfo[]>([])
-  const [done, setDone] = useState<Record<string, boolean>>({})
+  const [openCard, setOpenCard] = useState<CardKey | null>(null)
+  const [showAllDetail, setShowAllDetail] = useState(false)
   const [loading, setLoading] = useState(true)
   const searchRef = useRef<HTMLDivElement>(null)
 
@@ -95,11 +100,6 @@ export function DashboardOverview({ refreshKey = 0 }: { refreshKey?: number }) {
     getDailyStats(chartRange.from, chartRange.to).then(r => setStats(r.data)).catch(() => setStats(null))
   }, [chartRange.from, chartRange.to, refreshKey])
 
-  useEffect(() => {
-    getAgentKeys().then(r => setAgents(r.data)).catch(() => setAgents([]))
-    try { setDone(JSON.parse(localStorage.getItem('jobai-done-actions') || '{}')) } catch { /* ignore */ }
-  }, [])
-
   // Company search (debounced)
   useEffect(() => {
     const q = query.trim()
@@ -132,12 +132,26 @@ export function DashboardOverview({ refreshKey = 0 }: { refreshKey?: number }) {
   const offers = count(a => a.status === 'OFFER')
   const pct = (n: number) => (applied ? Math.round((n / applied) * 100) : 0)
 
-  const kpis = [
-    { label: 'Applications', value: applied, note: range.label },
-    { label: 'Response rate', value: applied ? `${pct(heardBack)}%` : '—', note: `${heardBack} heard back` },
-    { label: 'Interviews', value: interviews, note: `${count(a => a.status === 'ASSESSMENT')} assessments open` },
-    { label: 'Offers', value: offers, note: `${count(a => a.status === 'REJECTED')} rejected` },
+  const rejected = count(a => a.status === 'REJECTED')
+  const kpis: { key: CardKey; label: string; value: string | number; note: string }[] = [
+    { key: 'all', label: 'Applications', value: applied, note: range.label },
+    { key: 'heard', label: 'Response rate', value: applied ? `${pct(heardBack)}%` : '—', note: `${heardBack} heard back` },
+    { key: 'interview', label: 'Interviews', value: interviews, note: offers ? `${offers} offer${offers > 1 ? 's' : ''}` : `${count(a => a.status === 'ASSESSMENT')} assessments open` },
+    { key: 'rejected', label: 'Rejected', value: rejected, note: applied ? `${pct(rejected)}% of applications` : '—' },
   ]
+  const detailRows = useMemo(() => {
+    const pick: Record<CardKey, (a: Application) => boolean> = {
+      all: () => true,
+      heard: a => a.status !== 'APPLIED',
+      interview: a => a.status === 'INTERVIEW' || a.status === 'OFFER',
+      rejected: a => a.status === 'REJECTED',
+    }
+    if (!openCard) return []
+    const latest = (a: Application) => a.updates?.[0]?.received_at || a.applied_date
+    return visible.filter(pick[openCard]).sort((x, y) => latest(y).localeCompare(latest(x)))
+  }, [openCard, visible])
+  const toggleCard = (k: CardKey) => { setOpenCard(openCard === k ? null : k); setShowAllDetail(false) }
+  const openKpi = kpis.find(k => k.key === openCard)
 
   const move = async (app: Application, status: AppStatus) => {
     setApps(prev => prev.map(a => (a.id === app.id ? { ...a, status } : a)))
@@ -146,21 +160,6 @@ export function DashboardOverview({ refreshKey = 0 }: { refreshKey?: number }) {
       console.error('Failed to move application', err)
       setApps(prev => prev.map(a => (a.id === app.id ? { ...a, status: app.status } : a)))
     }
-  }
-
-  // Actions come from real applications: open assessments and upcoming interviews.
-  const actions = visible
-    .filter(a => a.status === 'ASSESSMENT' || a.status === 'INTERVIEW')
-    .slice(0, 6)
-    .map(a => ({
-      id: `${a.id}-${a.status}`,
-      title: a.status === 'ASSESSMENT' ? `Finish the ${a.company} assessment` : `Prep for the ${a.company} interview`,
-      meta: a.role,
-    }))
-  const toggleDone = (id: string) => {
-    const next = { ...done, [id]: !done[id] }
-    setDone(next)
-    try { localStorage.setItem('jobai-done-actions', JSON.stringify(next)) } catch { /* ignore */ }
   }
 
   const days = stats?.days ?? []
@@ -215,13 +214,58 @@ export function DashboardOverview({ refreshKey = 0 }: { refreshKey?: number }) {
 
       <div className="ov-kpis">
         {kpis.map(k => (
-          <div className="ov-card" key={k.label}>
-            <div className="ov-kpi-label">{k.label}</div>
+          <button key={k.key} className={`ov-card ov-kpi ${openCard === k.key ? 'open' : ''}`}
+            aria-expanded={openCard === k.key} aria-controls="ov-detail" onClick={() => toggleCard(k.key)}>
+            <div className="ov-kpi-top">
+              <span className="ov-kpi-label">{k.label}</span>
+              <ChevronDown size={16} className="ov-chev" aria-hidden="true" />
+            </div>
             <div className="ov-kpi-value">{loading ? '…' : k.value}</div>
             <div className="ov-kpi-note">{k.note}</div>
-          </div>
+          </button>
         ))}
       </div>
+
+      {openKpi && (
+        <div id="ov-detail" className="ov-card ov-detail">
+          <div className="ov-detail-head">
+            <h2>{openKpi.key === 'heard' ? 'Heard back' : openKpi.label} <span>· {detailRows.length} · {range.label}</span></h2>
+            <button className="ov-icon-btn" aria-label="Close details" onClick={() => setOpenCard(null)}><X size={16} /></button>
+          </div>
+          {detailRows.length === 0 && <p className="ov-empty">Nothing here for this date range.</p>}
+          <ul className="ov-detail-list">
+            {(showAllDetail ? detailRows : detailRows.slice(0, DETAIL_LIMIT)).map(a => {
+              const u = a.updates?.[0]
+              return (
+                <li key={a.id}>
+                  <div className="ov-detail-main">
+                    {a.company_id
+                      ? <Link className="co" href={`/companies/${a.company_id}`}>{a.company}</Link>
+                      : <strong>{a.company}</strong>}
+                    <span className="role">{a.role}</span>
+                    {u && (
+                      <span className="ov-update">
+                        {u.subject || u.summary}
+                        {u.received_at && <> · {new Date(u.received_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</>}
+                        {u.deadline && <> · due {new Date(u.deadline).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</>}
+                      </span>
+                    )}
+                  </div>
+                  <div className="ov-detail-side">
+                    <span className={`ov-status ${a.status}`}>{STATUS_LABEL[a.status]}</span>
+                    <span className="ov-date-small">{ago(a.applied_date, today)}</span>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+          {detailRows.length > DETAIL_LIMIT && (
+            <button className="ov-link-btn" onClick={() => setShowAllDetail(!showAllDetail)}>
+              {showAllDetail ? 'Show less' : `Show all ${detailRows.length}`}
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="ov-row">
         <div className="ov-card" style={{ flex: '2 1 460px' }}>
@@ -306,44 +350,6 @@ export function DashboardOverview({ refreshKey = 0 }: { refreshKey?: number }) {
         </div>
       </div>
 
-      <div className="ov-row">
-        <div className="ov-card" style={{ flex: '1 1 340px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <h2>Next actions</h2>
-            <span style={{ fontSize: 13, color: '#666' }}>{actions.filter(a => !done[a.id]).length} left</span>
-          </div>
-          {actions.length === 0 && <p className="ov-empty">No open assessments or interviews in this date range.</p>}
-          {actions.map(t => (
-            <label key={t.id} className={`ov-task ${done[t.id] ? 'done' : ''}`}>
-              <input type="checkbox" checked={!!done[t.id]} onChange={() => toggleDone(t.id)} />
-              <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <span style={{ fontSize: 14, fontWeight: 600 }}>{t.title}</span>
-                <span style={{ fontSize: 12, color: '#666' }}>{t.meta}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-
-        <div className="ov-dark" style={{ flex: '1 1 340px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 18 }}>Your AI agents</h2>
-            <Link href="/agents" className="ov-btn-red">Connect an AI agent</Link>
-          </div>
-          <p>Any AI tool that applies for you can report here with an API key. It sends each application with the company details and job description, and they show up on this board.</p>
-          {agents.length === 0 && <p style={{ color: '#888' }}>No agents connected yet.</p>}
-          {agents.slice(0, 4).map(g => (
-            <div className="ov-agent" key={g.id}>
-              <div>
-                <strong style={{ fontSize: 14 }}>{g.name}</strong>
-                <small>{g.last_report_at
-                  ? `Last report ${new Date(g.last_report_at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · ${g.applications_reported ?? 0} applications`
-                  : 'No reports yet'}</small>
-              </div>
-              <span className="ov-status-ok">Connected</span>
-            </div>
-          ))}
-        </div>
-      </div>
     </section>
   )
 }

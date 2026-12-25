@@ -224,6 +224,7 @@ body {
 .main-content {
   margin-left: 260px;
   flex: 1;
+  min-width: 0; /* wide boards scroll inside their box instead of widening the page */
   min-height: 100vh;
   padding: 40px 56px;
 }
@@ -920,3 +921,45 @@ body {
 .co-links a { font-size: 14px; font-weight: 600; color: var(--black); }
 .co-jd { white-space: pre-wrap; font-size: 14px; line-height: 1.55; color: #333; background: #FAFAFA; border: 1px solid #EEEEEE; border-radius: 8px; padding: 14px; max-height: 480px; overflow-y: auto; margin-top: 10px; }
 .code-block { font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 1.5; background: #0A0A0A; color: #E5E5E5; border-radius: 8px; padding: 14px; overflow-x: auto; white-space: pre; }
+
+/* KPI cards that open a details dropdown */
+.ov-kpi { text-align: left; font: inherit; color: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.ov-kpi:hover { border-color: #CCCCCC; box-shadow: 0 4px 14px rgba(0,0,0,0.06); transform: translateY(-1px); }
+.ov-kpi:focus-visible { outline: 2px solid var(--black); outline-offset: 2px; }
+.ov-kpi.open { border-color: var(--black); box-shadow: 0 0 0 1px var(--black); }
+.ov-kpi-top { display: flex; justify-content: space-between; align-items: center; }
+.ov-chev { color: #888; transition: transform .2s; }
+.ov-kpi.open .ov-chev { transform: rotate(180deg); color: var(--black); }
+.ov-detail { animation: ov-drop .18s ease-out; }
+@keyframes ov-drop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ov-detail, .ov-kpi, .ov-chev { animation: none; transition: none; } }
+.ov-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.ov-detail-head h2 span { font-weight: 400; font-size: 14px; color: #666; }
+.ov-detail-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.ov-detail-list li { display: flex; justify-content: space-between; gap: 14px; padding: 12px 0; border-top: 1px solid #F0F0F0; }
+.ov-detail-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ov-detail-main a.co { font-weight: 700; font-size: 14px; color: var(--black); text-decoration: none; }
+.ov-detail-main a.co:hover { color: var(--red-primary); text-decoration: underline; }
+.ov-detail-main .role { font-size: 13px; color: #555; }
+.ov-update { font-size: 12px; color: #1D4ED8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-detail-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.ov-date-small { font-size: 12px; color: #777; }
+.ov-status { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 10px; background: #EEE; color: #333; white-space: nowrap; }
+.ov-status.INTERVIEW, .ov-status.OFFER, .ov-status.kind-interview { background: #DCFCE7; color: #166534; }
+.ov-status.ASSESSMENT, .ov-status.kind-assessment { background: #FEF3C7; color: #92400E; }
+.ov-status.REJECTED, .ov-status.kind-rejection { background: #FEE2E2; color: #991B1B; }
+.ov-status.kind-recruiter_reply { background: #E6EEFF; color: #1D4ED8; }
+.ov-link-btn { margin-top: 10px; border: 0; background: none; padding: 6px 0; font-weight: 600; font-size: 13px; cursor: pointer; text-decoration: underline; }
+
+/* Compact Muse report */
+.muse-compact { display: flex; flex-direction: column; gap: 14px; margin-bottom: 48px; }
+.muse-tabs { display: flex; gap: 4px; border-bottom: 1px solid #EEE; overflow-x: auto; }
+.muse-tabs button { height: 40px; padding: 0 14px; border: 0; background: none; font-size: 14px; font-weight: 600; color: #666; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.muse-tabs button.on { color: var(--black); border-bottom-color: var(--black); }
+.muse-tab-n { font-size: 11px; background: #F0F0F0; border-radius: 9px; padding: 1px 7px; }
+.muse-tabs button.on .muse-tab-n { background: var(--black); color: #fff; }
+.muse-list { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
+.muse-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 2px; border-top: 1px solid #F3F3F3; font-size: 14px; }
+.muse-list li:first-child { border-top: 0; }
+.muse-sub { font-size: 12px; color: #666; margin-top: 3px; }
+.ov-pill svg { vertical-align: -1px; }

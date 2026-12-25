@@ -117,3 +117,58 @@ class MuseIngestTests(TestCase):
         s = self.me.get('/api/applications/stats/?week_start=2026-12-14').data
         self.assertEqual(s['total'], 30)
         self.assertEqual(s['week_daily'][4], 30)  # Friday Dec 18
+
+
+@override_settings(MUSE_INGEST_TOKEN=TOKEN, MUSE_USER_EMAIL='raghu@example.com')
+class MuseEmailMatchingTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username='raghu', email='raghu@example.com', password='pw')
+        self.muse = APIClient()
+        self.muse.credentials(HTTP_X_MUSE_TOKEN=TOKEN)
+
+    def send(self, emails, apps=()):
+        r = self.muse.post('/api/muse/report/', report(applications=list(apps), email_updates=emails,
+                                                       resume_examples=[]), format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+
+    def test_interview_for_unreported_application_creates_it(self):
+        self.send([{'message_id': 'i-1', 'type': 'interview', 'company': 'CBRE',
+                    'role': 'Data Center Technician', 'subject': 'CBRE SCREENING REQUEST',
+                    'received_at': '2026-12-24T15:00:00Z'}])
+        app = Application.objects.get(user=self.user, company='CBRE')
+        self.assertEqual(app.status, 'INTERVIEW')
+        self.assertIsNotNone(app.company_ref)
+        self.assertEqual(MuseEmailUpdate.objects.get(message_id='i-1').application, app)
+
+    def test_second_email_without_role_reuses_the_same_application(self):
+        self.send([
+            {'message_id': 'i-1', 'type': 'interview', 'company': '4SiGHT Supply Chain Group', 'role': 'Solutions Analyst'},
+            {'message_id': 'i-2', 'type': 'interview', 'company': '4SIGHT Supply Chain Group', 'role': ''},
+        ])
+        self.assertEqual(Application.objects.filter(user=self.user).count(), 1)
+
+    def test_matches_despite_case_punctuation_and_suffix(self):
+        self.send([{'message_id': 'i-1', 'type': 'interview', 'company': 'Honey Homes, Inc.',
+                    'role': 'Talent Strategy   Operations Associate'}],
+                  apps=[{'company': 'Honey Homes', 'role': 'Talent Strategy & Operations Associate'}])
+        self.assertEqual(Application.objects.filter(user=self.user).count(), 1)
+        self.assertEqual(Application.objects.get().status, 'INTERVIEW')
+
+    def test_recruiter_reply_alone_does_not_create_application(self):
+        self.send([{'message_id': 'r-1', 'type': 'recruiter_reply', 'company': 'Box', 'role': 'Consultant'}])
+        self.assertFalse(Application.objects.exists())
+
+    def test_relink_fixes_old_unmatched_emails(self):
+        from .ingest import relink_unmatched_emails
+        MuseEmailUpdate.objects.create(user=self.user, message_id='old', kind='rejection', company='Initech', role='SWE')
+        self.assertEqual(relink_unmatched_emails(self.user), 1)
+        self.assertEqual(Application.objects.get(company='Initech').status, 'REJECTED')
+        self.assertEqual(relink_unmatched_emails(self.user), 0)
+
+    def test_application_list_includes_email_updates(self):
+        self.send([{'message_id': 'i-1', 'type': 'interview', 'company': 'CBRE', 'role': 'Tech',
+                    'subject': 'Screening call', 'received_at': '2026-12-24T15:00:00Z'}])
+        me = APIClient()
+        me.force_authenticate(self.user)
+        row = me.get('/api/applications/').json()['results'][0]
+        self.assertEqual(row['updates'][0]['subject'], 'Screening call')

@@ -167,6 +167,7 @@ export interface Application {
   source: 'MANUAL' | 'MUSE' | 'AGENT'
   agent_name: string
   job_description: string
+  updates?: { kind: string; subject: string; summary: string; received_at: string | null; deadline: string | null }[]
 }
 
 export const getApplications = (params: Record<string, string | number>) =>
